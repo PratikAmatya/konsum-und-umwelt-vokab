@@ -405,7 +405,7 @@
 
         <!-- Quiz Mode -->
         <div id="view-quiz" class="quiz-view hidden">
-            <!-- NEW: Quiz Direction Toggle -->
+            <!-- Quiz Direction Toggle -->
             <div class="sub-toggle">
                 <button id="quiz-dir-de-en" class="active" onclick="setQuizDirection('de-en')">DE ➔ EN</button>
                 <button id="quiz-dir-en-de" onclick="setQuizDirection('en-de')">EN ➔ DE</button>
@@ -447,8 +447,12 @@
                     <button class="reset-btn" onclick="resetMode('reverse')">Reset</button>
                 </div>
                 <div class="settings-row">
-                    <span>Quiz</span>
-                    <button class="reset-btn" onclick="resetMode('quiz')">Reset</button>
+                    <span>Quiz (DE ➔ EN)</span>
+                    <button class="reset-btn" onclick="resetMode('quiz_de_en')">Reset</button>
+                </div>
+                <div class="settings-row">
+                    <span>Quiz (EN ➔ DE)</span>
+                    <button class="reset-btn" onclick="resetMode('quiz_en_de')">Reset</button>
                 </div>
                 <div class="settings-row">
                     <span>All Words Scroll</span>
@@ -621,16 +625,17 @@
         let appState = {
             flashcard: 0,
             reverse: 0,
-            quiz: 0,
+            quiz_de_en: 0, // Separate progress for DE->EN
+            quiz_en_de: 0, // Separate progress for EN->DE
             listScroll: 0,
             activeTab: 'flashcard',
-            quizDirection: 'de-en' // NEW: Saves the quiz direction
+            quizDirection: 'de-en' 
         };
 
         let currentMode = 'flashcard';
         let isFlipped = false;
         let quizAnswered = false;
-        const STORAGE_KEY = 'vocab_trainer_state_v3';
+        const STORAGE_KEY = 'vocab_trainer_state_v4'; // Version bumped to avoid conflicts
 
         function saveState() {
             try {
@@ -758,7 +763,7 @@
             appState.quizDirection = dir;
             saveState();
             updateQuizDirectionUI();
-            generateQuiz(); // Regenerate current question in new direction
+            generateQuiz(); // Load the saved progress for this specific direction
         }
 
         function updateQuizDirectionUI() {
@@ -771,11 +776,13 @@
             quizAnswered = false;
             document.getElementById('next-quiz-btn').style.display = 'none';
             
-            let idx = appState.quiz;
+            // Determine which progress key to use based on direction
+            let currentQuizKey = appState.quizDirection === 'de-en' ? 'quiz_de_en' : 'quiz_en_de';
+            let idx = appState[currentQuizKey];
             
             if (idx >= vocabData.length) {
                 idx = 0;
-                appState.quiz = 0;
+                appState[currentQuizKey] = 0;
                 saveState();
             }
 
@@ -838,10 +845,11 @@
         }
 
         function nextQuiz() {
-            let idx = appState.quiz;
+            let currentQuizKey = appState.quizDirection === 'de-en' ? 'quiz_de_en' : 'quiz_en_de';
+            let idx = appState[currentQuizKey];
             
             if (idx < vocabData.length - 1) {
-                appState.quiz = idx + 1;
+                appState[currentQuizKey] = idx + 1;
                 saveState();
                 generateQuiz();
             } else {
@@ -849,7 +857,7 @@
                 document.getElementById('quiz-options').innerHTML = '';
                 document.getElementById('next-quiz-btn').style.display = 'none';
                 document.getElementById('progress').innerText = "Great job!";
-                appState.quiz = 0;
+                appState[currentQuizKey] = 0;
                 saveState();
             }
         }
@@ -882,14 +890,15 @@
         }
 
         function resetMode(mode) {
-            if (confirm(`Are you sure you want to reset progress for ${mode}?`)) {
+            let modeName = mode.replace('_', ' ').toUpperCase();
+            if (confirm(`Are you sure you want to reset progress for ${modeName}?`)) {
                 if (mode === 'list') {
                     appState.listScroll = 0;
                     document.getElementById('view-list').scrollTop = 0;
                 } else {
                     appState[mode] = 0;
-                    if (currentMode === mode) {
-                        if (mode === 'quiz') generateQuiz();
+                    if (currentMode === mode || (currentMode === 'quiz' && mode.startsWith('quiz_'))) {
+                        if (mode.startsWith('quiz_')) generateQuiz();
                         else renderFlashcard();
                     }
                 }
@@ -902,7 +911,8 @@
                 appState = {
                     flashcard: 0,
                     reverse: 0,
-                    quiz: 0,
+                    quiz_de_en: 0,
+                    quiz_en_de: 0,
                     listScroll: 0,
                     activeTab: 'flashcard',
                     quizDirection: 'de-en'
