@@ -159,7 +159,6 @@
             width: 100%;
             height: 100%;
             position: relative;
-            /* The transition is defined here, but we will override it with JS when changing cards */
             transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
             transform-style: preserve-3d;
         }
@@ -259,6 +258,9 @@
             -webkit-backdrop-filter: blur(10px);
             z-index: 10;
             border-bottom: 1px solid #e5e5ea;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
         }
 
         .search-input {
@@ -273,6 +275,34 @@
             transition: background 0.2s ease;
         }
         .search-input:focus { background: #e8e8ed; }
+
+        .list-filter-toggle {
+            display: flex;
+            background: #f5f5f7;
+            padding: 3px;
+            border-radius: 10px;
+            border: 1px solid #e5e5ea;
+            width: 100%;
+        }
+        
+        .list-filter-toggle button {
+            flex: 1;
+            padding: 6px 12px;
+            border: none;
+            background: transparent;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            border-radius: 7px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        
+        .list-filter-toggle button.active {
+            background: var(--card-bg);
+            color: var(--text-primary);
+            box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+        }
 
         .list-item {
             padding: 20px 30px;
@@ -513,6 +543,12 @@
         <div id="view-list" class="list-view hidden">
             <div class="search-container">
                 <input type="text" id="search-input" class="search-input" placeholder="Search words..." oninput="handleSearch()">
+                
+                <!-- NEW: List View Filter Toggle -->
+                <div class="list-filter-toggle">
+                    <button id="list-filter-all" class="active" onclick="setListFilter('all')">All Words</button>
+                    <button id="list-filter-favs" onclick="setListFilter('favorites')">⭐ Favorites</button>
+                </div>
             </div>
             <div id="list-container"></div>
         </div>
@@ -729,7 +765,8 @@
             listScroll: 0,
             activeTab: 'flashcard',
             quizDirection: 'de-en',
-            practiceMode: 'all', // 'all' or 'favorites'
+            practiceMode: 'all', // 'all' or 'favorites' (For Flashcards/Quiz)
+            listFilterMode: 'all', // 'all' or 'favorites' (For the All Words tab)
             favorites: [] // Array of German words
         };
 
@@ -737,7 +774,7 @@
         let isFlipped = false;
         let quizAnswered = false;
         let currentSearchQuery = '';
-        const STORAGE_KEY = 'vocab_trainer_state_v5';
+        const STORAGE_KEY = 'vocab_trainer_state_v6';
 
         function saveState() {
             try {
@@ -756,6 +793,7 @@
 
             updateQuizDirectionUI();
             updatePracticeModeUI();
+            updateListFilterUI();
             renderList();
 
             const listView = document.getElementById('view-list');
@@ -792,7 +830,7 @@
             document.getElementById('quiz-controls').classList.add('hidden');
             document.getElementById('progress').classList.add('hidden');
             
-            // Handle Practice Toggle visibility
+            // Handle Practice Toggle visibility (Hidden in List View)
             if (mode === 'list') {
                 document.getElementById('practice-toggle-container').classList.add('hidden');
             } else {
@@ -817,7 +855,7 @@
             }
         }
 
-        // --- PRACTICE MODE LOGIC ---
+        // --- PRACTICE MODE LOGIC (Flashcards/Quiz) ---
         function setPracticeMode(mode) {
             appState.practiceMode = mode;
             saveState();
@@ -839,6 +877,20 @@
             document.getElementById('practice-all').classList.remove('active');
             document.getElementById('practice-favs').classList.remove('active');
             document.getElementById(`practice-${appState.practiceMode === 'all' ? 'all' : 'favs'}`).classList.add('active');
+        }
+
+        // --- LIST FILTER LOGIC (All Words Tab) ---
+        function setListFilter(mode) {
+            appState.listFilterMode = mode;
+            saveState();
+            updateListFilterUI();
+            renderList();
+        }
+
+        function updateListFilterUI() {
+            document.getElementById('list-filter-all').classList.remove('active');
+            document.getElementById('list-filter-favs').classList.remove('active');
+            document.getElementById(`list-filter-${appState.listFilterMode === 'all' ? 'all' : 'favs'}`).classList.add('active');
         }
 
         // --- FLASHCARD LOGIC ---
@@ -881,13 +933,10 @@
             const card = document.getElementById('flashcard');
 
             // THE BUG FIX: 
-            // 1. Disable CSS transition instantly
             card.style.transition = 'none'; 
-            // 2. Remove the flipped class so it snaps to front without animating
             card.classList.remove('flipped'); 
             isFlipped = false;
 
-            // 3. Update the text content while invisible/on front face
             if (currentMode === 'flashcard') {
                 frontWord.innerText = data.german;
                 frontSentence.innerText = data.sentence;
@@ -898,10 +947,7 @@
                 backWord.innerText = `${data.german}\n\n${data.sentence}`;
             }
 
-            // 4. Force the browser to render the new text instantly before re-enabling animation
             void card.offsetWidth; 
-            
-            // 5. Re-enable the CSS transition for the next time you click the card
             card.style.transition = ''; 
 
             document.getElementById('progress').innerText = `${idx + 1} / ${activeVocab.length}`;
@@ -1060,7 +1106,9 @@
                 appState.favorites.push(germanWord);
             }
             saveState();
-            renderList(); // Update stars immediately
+            
+            // Re-render list (this handles removing the item if listFilter is 'favorites')
+            renderList(); 
             
             // If in favorites practice mode, update the view
             if (appState.practiceMode === 'favorites' && currentMode !== 'list') {
@@ -1073,18 +1121,34 @@
             const listContainer = document.getElementById('list-container');
             listContainer.innerHTML = '';
             
-            const filteredVocab = vocabData.filter(item => {
-                if (!currentSearchQuery) return true;
-                return item.german.toLowerCase().includes(currentSearchQuery) || 
-                       item.english.toLowerCase().includes(currentSearchQuery);
-            });
+            // 1. Filter by Favorites (if active)
+            let filtered = vocabData;
+            if (appState.listFilterMode === 'favorites') {
+                filtered = vocabData.filter(item => appState.favorites.includes(item.german));
+            }
 
-            if (filteredVocab.length === 0) {
-                listContainer.innerHTML = `<div class="empty-state">No words found matching "${currentSearchQuery}"</div>`;
+            // 2. Filter by Search Query
+            if (currentSearchQuery) {
+                filtered = filtered.filter(item => 
+                    item.german.toLowerCase().includes(currentSearchQuery) || 
+                    item.english.toLowerCase().includes(currentSearchQuery)
+                );
+            }
+
+            // 3. Handle Empty State
+            if (filtered.length === 0) {
+                let emptyMsg = "No words found matching your search.";
+                if (appState.listFilterMode === 'favorites' && !currentSearchQuery) {
+                    emptyMsg = "You haven't added any favorites yet. Tap the star ⭐ on a word to add it!";
+                } else if (appState.listFilterMode === 'favorites' && currentSearchQuery) {
+                    emptyMsg = `No favorites found matching "${currentSearchQuery}"`;
+                }
+                listContainer.innerHTML = `<div class="empty-state">${emptyMsg}</div>`;
                 return;
             }
             
-            filteredVocab.forEach(item => {
+            // 4. Render Items
+            filtered.forEach(item => {
                 const isFav = appState.favorites.includes(item.german);
                 const div = document.createElement('div');
                 div.className = 'list-item';
@@ -1117,9 +1181,11 @@
             if (confirm(`Are you sure you want to reset progress for ${modeName}?`)) {
                 if (mode === 'list') {
                     appState.listScroll = 0;
+                    appState.listFilterMode = 'all';
                     document.getElementById('view-list').scrollTop = 0;
                     currentSearchQuery = '';
                     document.getElementById('search-input').value = '';
+                    updateListFilterUI();
                     renderList();
                 } else {
                     appState[mode] = 0;
@@ -1143,6 +1209,7 @@
                     activeTab: 'flashcard',
                     quizDirection: 'de-en',
                     practiceMode: 'all',
+                    listFilterMode: 'all',
                     favorites: []
                 };
                 saveState();
@@ -1150,6 +1217,7 @@
                 document.getElementById('search-input').value = '';
                 updateQuizDirectionUI();
                 updatePracticeModeUI();
+                updateListFilterUI();
                 renderList();
                 document.getElementById('view-list').scrollTop = 0;
                 switchMode('flashcard');
