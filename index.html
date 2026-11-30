@@ -159,7 +159,8 @@
             width: 100%;
             height: 100%;
             position: relative;
-            transition: transform 0.6s cubic-bezier(0.4, 0.2, 0.2, 1);
+            /* The transition is defined here, but we will override it with JS when changing cards */
+            transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
             transform-style: preserve-3d;
         }
 
@@ -798,9 +799,6 @@
                 document.getElementById('practice-toggle-container').classList.remove('hidden');
             }
 
-            isFlipped = false;
-            document.getElementById('flashcard').classList.remove('flipped');
-
             if (mode === 'flashcard' || mode === 'reverse') {
                 document.getElementById('view-flashcard').classList.remove('hidden');
                 document.getElementById('nav-controls').classList.remove('hidden');
@@ -856,6 +854,14 @@
                 document.getElementById('progress').innerText = "0 / 0";
                 document.getElementById('prev-btn').disabled = true;
                 document.getElementById('next-btn').disabled = true;
+                
+                // Snap card back to front instantly
+                const card = document.getElementById('flashcard');
+                card.style.transition = 'none';
+                card.classList.remove('flipped');
+                void card.offsetWidth;
+                card.style.transition = '';
+                isFlipped = false;
                 return;
             }
 
@@ -874,9 +880,14 @@
             const backWord = document.getElementById('fc-back-word');
             const card = document.getElementById('flashcard');
 
-            card.classList.remove('flipped');
+            // THE BUG FIX: 
+            // 1. Disable CSS transition instantly
+            card.style.transition = 'none'; 
+            // 2. Remove the flipped class so it snaps to front without animating
+            card.classList.remove('flipped'); 
             isFlipped = false;
 
+            // 3. Update the text content while invisible/on front face
             if (currentMode === 'flashcard') {
                 frontWord.innerText = data.german;
                 frontSentence.innerText = data.sentence;
@@ -886,6 +897,12 @@
                 frontSentence.innerText = "Translate to German";
                 backWord.innerText = `${data.german}\n\n${data.sentence}`;
             }
+
+            // 4. Force the browser to render the new text instantly before re-enabling animation
+            void card.offsetWidth; 
+            
+            // 5. Re-enable the CSS transition for the next time you click the card
+            card.style.transition = ''; 
 
             document.getElementById('progress').innerText = `${idx + 1} / ${activeVocab.length}`;
         }
@@ -973,8 +990,6 @@
             questionEl.innerText = questionText;
 
             let options = [correctAnswer];
-            // Generate distractors from the FULL vocabData to keep it challenging, or activeVocab? 
-            // Full data is better so options don't repeat identically.
             while (options.length < 4) {
                 let randomVocab = vocabData[Math.floor(Math.random() * vocabData.length)];
                 let wrongAnswer = isGermanToEnglish ? randomVocab.english : randomVocab.german;
@@ -1058,7 +1073,6 @@
             const listContainer = document.getElementById('list-container');
             listContainer.innerHTML = '';
             
-            // Filter by search query first
             const filteredVocab = vocabData.filter(item => {
                 if (!currentSearchQuery) return true;
                 return item.german.toLowerCase().includes(currentSearchQuery) || 
