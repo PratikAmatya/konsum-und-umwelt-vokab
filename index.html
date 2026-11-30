@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>German Vocab Trainer</title>
+    <style>
+        /* Apple-inspired Design System */
+        :root {
+            --bg-color: #f5f5f7;
+            --card-bg: #ffffff;
+            --text-primary: #1d1d1f;
+            --text-secondary: #86868b;
+            --accent-blue: #0071e3;
+            --accent-blue-hover: #0077ed;
+            --success-green: #34c759;
+            --error-red: #ff3b30;
+            --border-radius: 20px;
+            --shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+            --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        body {
+            font-family: var(--font-family);
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            padding: 40px 20px;
+        }
+
+        /* Header & Settings */
+        header {
+            width: 100%;
+            max-width: 650px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+        }
+
+        h1 {
+            font-size: 32px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+        }
+
+        .settings-btn {
+            background: none;
+            border: none;
+            font-size: 28px;
+            cursor: pointer;
+            color: var(--text-primary);
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            padding: 8px;
+            border-radius: 50%;
+        }
+
+        .settings-btn:hover { background: rgba(0,0,0,0.05); }
+        .settings-btn:active { transform: scale(0.9); }
+
+        /* iOS-style Segmented Control */
+        .segmented-control {
+            display: flex;
+            background: #e5e5ea;
+            padding: 4px;
+            border-radius: 12px;
+            margin-bottom: 40px;
+            width: 100%;
+            max-width: 650px;
+            overflow-x: auto;
+            scrollbar-width: none;
+        }
+        .segmented-control::-webkit-scrollbar { display: none; }
+
+        .segmented-control button {
+            flex: 1;
+            padding: 10px 16px;
+            border: none;
+            background: transparent;
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--text-primary);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            white-space: nowrap;
+        }
+
+        .segmented-control button.active {
+            background: var(--card-bg);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        /* Main Container */
+        .container {
+            width: 100%;
+            max-width: 650px;
+            position: relative;
+        }
+
+        /* Card Styles */
+        .card-container {
+            perspective: 1000px;
+            width: 100%;
+            height: 400px;
+            cursor: pointer;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transition: transform 0.6s cubic-bezier(0.4, 0.2, 0.2, 1);
+            transform-style: preserve-3d;
+        }
+
+        .card.flipped { transform: rotateY(180deg); }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            background: var(--card-bg);
+            border-radius: var(--border-radius);
+            box-shadow: var(--shadow);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 40px;
+            text-align: center;
+        }
+
+        .card-face.back {
+            transform: rotateY(180deg);
+            background: #fafafa;
+        }
+
+        .word {
+            font-size: 36px;
+            font-weight: 600;
+            margin-bottom: 16px;
+            letter-spacing: -0.5px;
+        }
+
+        .sentence {
+            font-size: 20px;
+            color: var(--text-secondary);
+            font-style: italic;
+            margin-top: 20px;
+            line-height: 1.4;
+        }
+
+        .english {
+            font-size: 32px;
+            font-weight: 500;
+            color: var(--accent-blue);
+            white-space: pre-wrap;
+        }
+
+        /* Controls */
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            gap: 20px;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 16px;
+            border: none;
+            border-radius: 14px;
+            background: var(--card-bg);
+            color: var(--text-primary);
+            font-size: 17px;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            transition: all 0.2s ease;
+        }
+
+        .btn:active { transform: scale(0.98); }
+        .btn.primary { background: var(--accent-blue); color: white; }
+        .btn.primary:hover { background: var(--accent-blue-hover); }
+
+        /* Views */
+        .list-view, .quiz-view {
+            background: var(--card-bg);
+            border-radius: var(--border-radius);
+            box-shadow: var(--shadow);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .list-view { max-height: 500px; overflow-y: auto; scroll-behavior: smooth; }
+        .list-view::-webkit-scrollbar { width: 8px; }
+        .list-view::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 10px; }
+        .list-view::-webkit-scrollbar-thumb { background: #c1c1c1; border-radius: 10px; }
+
+        .list-item {
+            padding: 20px 30px;
+            border-bottom: 1px solid #e5e5ea;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .list-item:last-child { border-bottom: none; }
+        .list-item .word { font-size: 20px; margin: 0; }
+        .list-item .sentence { font-size: 15px; margin: 0; color: #666; }
+        .list-item .english { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+
+        .quiz-view { padding: 40px; text-align: center; }
+        .quiz-question { font-size: 28px; font-weight: 600; margin-bottom: 30px; }
+        .options { display: flex; flex-direction: column; gap: 12px; }
+
+        .option-btn {
+            padding: 16px;
+            border: 2px solid #e5e5ea;
+            border-radius: 12px;
+            background: transparent;
+            font-size: 18px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .option-btn:hover { border-color: #d1d1d6; }
+        .option-btn.correct { background: rgba(52, 199, 89, 0.1); border-color: var(--success-green); color: var(--success-green); font-weight: 600; }
+        .option-btn.wrong { background: rgba(255, 59, 48, 0.1); border-color: var(--error-red); color: var(--error-red); }
+        .option-btn:disabled { cursor: default; }
+
+        /* Utility */
+        .hidden { display: none !important; }
+        .progress { text-align: center; color: var(--text-secondary); margin-bottom: 20px; font-size: 14px; font-weight: 500; }
+
+        /* Settings Modal */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+
+        .modal-overlay.active { opacity: 1; pointer-events: auto; }
+
+        .modal-content {
+            background: var(--card-bg);
+            width: 90%;
+            max-width: 400px;
+            border-radius: 24px;
+            padding: 30px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.2);
+            transform: translateY(20px) scale(0.95);
+            transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .modal-overlay.active .modal-content { transform: translateY(0) scale(1); }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .modal-header h2 { font-size: 22px; font-weight: 600; }
+        .close-btn { background: none; border: none; font-size: 24px; color: var(--text-secondary); cursor: pointer; }
+
+        .settings-group {
+            background: #f5f5f7;
+            border-radius: 16px;
+            overflow: hidden;
+            margin-bottom: 20px;
+        }
+
+        .settings-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px;
+            border-bottom: 1px solid #e5e5ea;
+        }
+        .settings-row:last-child { border-bottom: none; }
+        .settings-row span { font-size: 16px; font-weight: 500; }
+        
+        .reset-btn {
+            background: #ff3b3015;
+            color: var(--error-red);
+            border: none;
+            padding: 8px 16px;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        
+        .reset-btn:hover { background: #ff3b3030; }
+        .reset-all-btn {
+            width: 100%;
+            padding: 16px;
+            background: var(--error-red);
+            color: white;
+            border: none;
+            border-radius: 16px;
+            font-size: 17px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .reset-all-btn:hover { background: #d63029; }
+
+        @media (max-width: 500px) {
+            h1 { font-size: 26px; }
+            .word { font-size: 28px; }
+            .english { font-size: 24px; }
+            .sentence { font-size: 16px; }
+            .card-container { height: 350px; }
+            .quiz-view { padding: 20px; }
+            .option-btn { font-size: 16px; padding: 12px; }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Vocab Trainer</h1>
+        <button class="settings-btn" onclick="openSettings()">⚙️</button>
+    </header>
+
+    <div class="segmented-control">
+        <button id="tab-flashcard" class="active" onclick="switchMode('flashcard')">Flashcards</button>
+        <button id="tab-reverse" onclick="switchMode('reverse')">Reverse</button>
+        <button id="tab-quiz" onclick="switchMode('quiz')">Quiz</button>
+        <button id="tab-list" onclick="switchMode('list')">All Words</button>
+    </div>
+
+    <div class="container">
+        <div class="progress" id="progress"></div>
+
+        <!-- Flashcard / Reverse Mode -->
+        <div id="view-flashcard" class="card-container" onclick="flipCard()">
+            <div class="card" id="flashcard">
+                <div class="card-face front">
+                    <div class="word" id="fc-front-word">Word</div>
+                    <div class="sentence" id="fc-front-sentence">Sentence</div>
+                </div>
+                <div class="card-face back">
+                    <div class="english" id="fc-back-word">Meaning</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quiz Mode -->
+        <div id="view-quiz" class="quiz-view hidden">
+            <div class="quiz-question" id="quiz-question">Question</div>
+            <div class="options" id="quiz-options"></div>
+        </div>
+
+        <!-- List Mode -->
+        <div id="view-list" class="list-view hidden"></div>
+
+        <!-- Controls -->
+        <div class="controls" id="nav-controls">
+            <button class="btn" onclick="prevCard()">Previous</button>
+            <button class="btn primary" onclick="nextCard()">Next</button>
+        </div>
+        
+        <div class="controls hidden" id="quiz-controls">
+            <button class="btn primary" onclick="nextQuiz()" id="next-quiz-btn" style="display: none;">Next Question</button>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div class="modal-overlay" id="settings-modal" onclick="closeSettings(event)">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <h2>Settings & Progress</h2>
+                <button class="close-btn" onclick="closeSettings()">✕</button>
+            </div>
+            
+            <div class="settings-group">
+                <div class="settings-row">
+                    <span>Flashcards</span>
+                    <button class="reset-btn" onclick="resetMode('flashcard')">Reset</button>
+                </div>
+                <div class="settings-row">
+                    <span>Reverse</span>
+                    <button class="reset-btn" onclick="resetMode('reverse')">Reset</button>
+                </div>
+                <div class="settings-row">
+                    <span>Quiz</span>
+                    <button class="reset-btn" onclick="resetMode('quiz')">Reset</button>
+                </div>
+                <div class="settings-row">
+                    <span>All Words Scroll</span>
+                    <button class="reset-btn" onclick="resetMode('list')">Reset</button>
+                </div>
+            </div>
+
+            <button class="reset-all-btn" onclick="resetAll()">Reset All Progress</button>
+        </div>
+    </div>
+
+    <script>
+        const vocabData = [
+            // 22A
+            { german: "die FAQ (Pl.)", english: "the FAQs", sentence: "Die FAQs stehen auf der Webseite." },
+            { german: "der Helfer, -", english: "the helper", sentence: "Er ist ein guter Helfer." },
+            { german: "ehrenamtlich", english: "voluntary", sentence: "Sie arbeitet ehrenamtlich im Tierheim." },
+            { german: "der Gegenstand, -̈e", english: "the object", sentence: "Der Gegenstand ist sehr schwer." },
+            { german: "die Maschine, -n", english: "the machine", sentence: "Die Maschine läuft sehr gut." },
+            { german: "die Waschmaschine, -n", english: "the washing machine", sentence: "Die Waschmaschine ist kaputt." },
+            { german: "das Gerät, -e", english: "the device", sentence: "Das Gerät ist neu." },
+            { german: "das Elektrogerät, -e", english: "the electrical appliance", sentence: "Wir kaufen ein neues Elektrogerät." },
+            { german: "die Elektronik", english: "the electronics", sentence: "Die Elektronik ist teuer." },
+            { german: "das Spielzeug", english: "the toy", sentence: "Das Kind spielt mit dem Spielzeug." },
+            { german: "der Müll", english: "the trash", sentence: "Bring bitte den Müll raus." },
+            { german: "landen", english: "to land / end up", sentence: "Der Apfel landet im Müll." },
+            { german: "wegwerfen", english: "to throw away", sentence: "Wirf das nicht weg!" },
+            { german: "der Recyclinghof, -̈e", english: "the recycling center", sentence: "Wir fahren zum Recyclinghof." },
+            { german: "recyceln", english: "to recycle", sentence: "Wir müssen Plastik recyceln." },
+            { german: "der Uhrmacher, -", english: "the watchmaker", sentence: "Der Uhrmacher repariert meine Uhr." },
+            { german: "anmelden (sich)", english: "to register", sentence: "Ich muss mich für den Kurs anmelden." },
+            { german: "tragen", english: "to wear / carry", sentence: "Sie trägt ein rotes Kleid." },
+            { german: "annehmen", english: "to accept", sentence: "Ich nehme das Geschenk an." },
+            { german: "kostenlos", english: "free of charge", sentence: "Der Eintritt ist kostenlos." },
+            { german: "die Spende, -n", english: "the donation", sentence: "Vielen Dank für die Spende." },
+            { german: "die Geldspende, -n", english: "the monetary donation", sentence: "Wir freuen uns über jede Geldspende." },
+            { german: "das Ersatzteil, -e", english: "the spare part", sentence: "Das Ersatzteil ist bestellt." },
+            { german: "ersetzen", english: "to replace", sentence: "Ich muss die Batterie ersetzen." },
+            { german: "das Ziel, -e", english: "the goal", sentence: "Unser Ziel ist es, zu gewinnen." },
+            { german: "retten", english: "to rescue / save", sentence: "Die Feuerwehr rettet die Katze." },
+            { german: "versuchen", english: "to try", sentence: "Ich versuche, das zu verstehen." },
+            { german: "engagieren (sich)", english: "to get involved", sentence: "Er engagiert sich für den Umweltschutz." },
+            { german: "fördern", english: "to support / promote", sentence: "Wir fördern junge Talente." },
+            { german: "die Altersgruppe, -n", english: "the age group", sentence: "Diese Musik ist für eine junge Altersgruppe." },
+            { german: "das Kabel, -", english: "the cable", sentence: "Das Kabel ist zu kurz." },
+            { german: "der Stecker, -", english: "the plug", sentence: "Der Stecker passt nicht in die Dose." },
+            { german: "der Netzstecker, -", english: "the power plug", sentence: "Ziehe den Netzstecker!" },
+            { german: "die Steckdose, -n", english: "the socket", sentence: "Die Steckdose ist an der Wand." },
+            { german: "die Schraube, -n", english: "the screw", sentence: "Die Schraube ist locker." },
+            { german: "der Schraubenzieher, -", english: "the screwdriver", sentence: "Ich brauche einen Schraubenzieher." },
+            { german: "aufschrauben", english: "to unscrew", sentence: "Ich muss das Glas aufschrauben." },
+            { german: "einschalten", english: "to turn on", sentence: "Schalte das Licht ein." },
+            
+            // 22B
+            { german: "anlegen (sich an/gegen)", english: "to invest / put on", sentence: "Er legt sein Geld gut an." },
+            { german: "die Reparatur, -en", english: "the repair", sentence: "Die Reparatur kostet 50 Euro." },
+            { german: "defekt", english: "defective / broken", sentence: "Das Radio ist defekt." },
+            { german: "irgendwas", english: "something", sentence: "Ich habe irgendwas verloren." },
+            { german: "der Laufzettel, -", english: "the routing slip", sentence: "Bitte fülle den Laufzettel aus." },
+            { german: "nummerieren", english: "to number", sentence: "Bitte nummeriere die Seiten." },
+            { german: "herunterladen", english: "to download", sentence: "Ich muss die Datei herunterladen." },
+            { german: "notieren", english: "to note down", sentence: "Notiere die Telefonnummer." },
+            { german: "der Kugelschreiber, -", english: "the ballpoint pen", sentence: "Hast du einen Kugelschreiber?" },
+            { german: "dabei haben", english: "to have with you", sentence: "Hast du deinen Ausweis dabei?" },
+            { german: "schlimm", english: "bad / serious", sentence: "Das Wetter ist heute schlimm." },
+            { german: "die Hausregel, -n", english: "the house rule", sentence: "Wir haben klare Hausregeln." },
+            { german: "akzeptieren", english: "to accept", sentence: "Ich akzeptiere deine Entscheidung." },
+            { german: "unterhalten (sich mit)", english: "to talk / chat with", sentence: "Ich unterhalte mich mit meinem Freund." },
+            { german: "aufrufen", english: "to call up", sentence: "Der Lehrer ruft den Schüler auf." },
+            { german: "an der Reihe sein", english: "to be one's turn", sentence: "Jetzt bist du an der Reihe." },
+            { german: "duzen", english: "to use informal 'you'", sentence: "Wir duzen uns hier alle." },
+            { german: "verschenken", english: "to give away", sentence: "Ich verschenke meine alten Bücher." },
+            { german: "der Konsum", english: "the consumption", sentence: "Der Konsum von Zucker ist hoch." },
+            { german: "der Modellkonsum", english: "the model consumption", sentence: "Der Modellkonsum hilft beim Lernen." },
+            { german: "ändern (sich)", english: "to change", sentence: "Das Wetter ändert sich." },
+            { german: "die Kollektion, -en", english: "the collection", sentence: "Die neue Kollektion ist da." },
+            { german: "der Markt, -̈e", english: "the market", sentence: "Der Markt ist heute voll." },
+            { german: "auf den Markt bringen", english: "to launch", sentence: "Die Firma bringt ein neues Handy auf den Markt." },
+            { german: "die Folge, -n", english: "the consequence / episode", sentence: "Das hat schlimme Folgen." },
+            { german: "Folgen haben für", english: "to have consequences for", sentence: "Das wird Folgen für dich haben." },
+            { german: "das Kohlendioxid", english: "the carbon dioxide", sentence: "Pflanzen brauchen Kohlendioxid." },
+            { german: "entstehen", english: "to arise / develop", sentence: "Ein neuer Trend entsteht." },
+            { german: "verbrauchen", english: "to consume / use up", sentence: "Wir verbrauchen zu viel Strom." },
+            { german: "die Strecke, -n", english: "the route / distance", sentence: "Die Strecke ist 10 Kilometer lang." },
+            { german: "zurücklegen", english: "to cover (a distance)", sentence: "Wir legen 5 km zu Fuß zurück." },
+            { german: "außerhalb von", english: "outside of", sentence: "Wir wohnen außerhalb von der Stadt." },
+            { german: "herstellen", english: "to produce", sentence: "Die Firma stellt Autos her." },
+            { german: "die Herstellung", english: "the production", sentence: "Die Herstellung ist teuer." },
+            { german: "allerdings", english: "however / indeed", sentence: "Das ist allerdings sehr schwierig." },
+            { german: "ungetragen", english: "unworn", sentence: "Ich verkaufe ungetragene Schuhe." },
+            { german: "tun (etw. für/gegen)", english: "to do sth. for/against", sentence: "Wir müssen etwas für die Umwelt tun." },
+
+            // 22C
+            { german: "der Umgang", english: "the handling", sentence: "Der Umgang mit Tieren ist schön." },
+            { german: "nachhaltig", english: "sustainable", sentence: "Wir brauchen nachhaltige Mode." },
+            { german: "der Kunststoff, -e", english: "the plastic", sentence: "Die Flasche ist aus Kunststoff." },
+            { german: "spenden", english: "to donate", sentence: "Ich spende Blut." },
+            { german: "tauschen", english: "to exchange", sentence: "Wir tauschen die Bücher." },
+            { german: "das Siegel, -", english: "the seal", sentence: "Das Produkt hat ein grünes Siegel." },
+            { german: "halten", english: "to hold / last", sentence: "Das Auto hält noch 5 Jahre." },
+            { german: "länger halten", english: "to last longer", sentence: "Teure Schuhe halten länger." },
+            { german: "schaden", english: "to damage / harm", sentence: "Rauchen schadet der Gesundheit." },
+            { german: "mitmachen", english: "to participate", sentence: "Machst du beim Spiel mit?" },
+            { german: "Muss man jede Mode mitmachen?", english: "Must one join every trend?", sentence: "Muss man jede Mode mitmachen?" },
+            { german: "auslüften", english: "to air out", sentence: "Wir müssen das Zimmer auslüften." },
+            { german: "waschen", english: "to wash", sentence: "Ich wasche meine Kleidung." },
+            { german: "dreckig / schmutzig", english: "dirty", sentence: "Deine Schuhe sind dreckig." },
+            { german: "reinigen", english: "to clean", sentence: "Wir reinigen die Küche." },
+            { german: "chemisch", english: "chemical", sentence: "Das ist eine chemische Reinigung." },
+            { german: "die Hilfsorganisation, -en", english: "the aid organization", sentence: "Sie arbeitet für eine Hilfsorganisation." },
+            { german: "nähen", english: "to sew", sentence: "Ich muss den Knopf annähen." },
+            { german: "der Knopf, -̈e", english: "the button", sentence: "Der Knopf ist abgefallen." },
+            { german: "das Loch, -̈er", english: "the hole", sentence: "In der Hose ist ein Loch." },
+            { german: "der Faden, -̈", english: "the thread", sentence: "Der Faden ist gerissen." },
+            { german: "die Nadel, -n", english: "the needle", sentence: "Die Nadel ist sehr spitz." },
+            { german: "die Schere, -n", english: "the scissors", sentence: "Die Schere ist scharf." },
+            { german: "der Freundeskreis, -e", english: "the circle of friends", sentence: "Mein Freundeskreis ist groß." },
+            { german: "das Netz", english: "the net / network", sentence: "Ich habe kein Netz am Handy." },
+            { german: "halten von", english: "to think of", sentence: "Was hältst du davon?" },
+            { german: "die Klamotte, -n", english: "the clothing", sentence: "Das sind coole Klamotten." },
+            { german: "der Kleiderschrank, -̈e", english: "the wardrobe", sentence: "Mein Kleiderschrank ist voll." },
+            { german: "abgeben", english: "to hand in", sentence: "Ich gebe das Paket an der Rezeption ab." },
+            { german: "der Ärger", english: "the anger / trouble", sentence: "Ich habe großen Ärger." },
+            { german: "Ärger bekommen", english: "to get in trouble", sentence: "Ich bekomme Ärger, wenn ich zu spät komme." },
+            { german: "die Chatgruppe, -n", english: "the chat group", sentence: "Sie schreibt in der Chatgruppe." },
+            { german: "kümmern (sich um)", english: "to take care of", sentence: "Ich kümmere mich um das Essen." },
+            { german: "übernehmen", english: "to take over", sentence: "Er übernimmt die Führung." },
+            { german: "klären", english: "to clarify", sentence: "Wir müssen das Problem klären." },
+            { german: "die Tonne, -n", english: "the bin", sentence: "Der Müll ist in der Tonne." },
+            { german: "der Rest, -e", english: "the rest", sentence: "Der Rest kommt in den Kühlschrank." },
+            { german: "verschwinden", english: "to disappear", sentence: "Der Dieb ist verschwunden." },
+            { german: "die Verschwendung", english: "the waste", sentence: "Das ist reine Verschwendung von Zeit." },
+            { german: "übrig", english: "left over", sentence: "Es ist noch viel Essen übrig." },
+            { german: "noch übrig sein", english: "to be left over", sentence: "Ist noch Kuchen übrig?" },
+            { german: "der Discounter, -", english: "the discounter", sentence: "Ich kaufe beim Discounter ein." },
+            { german: "der Supermarkt, -̈e", english: "the supermarket", sentence: "Wir gehen in den Supermarkt." },
+            { german: "das Sonderangebot, -e", english: "the special offer", sentence: "Das ist heute ein Sonderangebot." },
+            { german: "der Nutzer, -", english: "the user", sentence: "Der Nutzer ist zufrieden." },
+            { german: "der Verbraucher, -", english: "the consumer", sentence: "Der Verbraucher will gute Qualität." },
+            { german: "die Tüte, -n", english: "the bag", sentence: "Ich brauche eine Tüte für den Müll." },
+            { german: "der Inhalt, -e", english: "the content", sentence: "Der Inhalt der Flasche ist leer." },
+            { german: "sortieren", english: "to sort", sentence: "Wir müssen den Müll sortieren." },
+            { german: "der Direktor, -en", english: "the director", sentence: "Der Direktor der Schule spricht." },
+            { german: "bewusst", english: "conscious / aware", sentence: "Ich bin mir dessen bewusst." },
+            { german: "die Mahlzeit, -en", english: "the meal", sentence: "Das war eine leckere Mahlzeit." },
+            { german: "die Verpackung, -en", english: "the packaging", sentence: "Die Verpackung ist aus Plastik." },
+            { german: "die Einwegpackung, -en", english: "the single-use packaging", sentence: "Einwegpackungen sind schlecht für die Umwelt." },
+            { german: "der Verpackungsmüll", english: "the packaging waste", sentence: "Wir haben viel Verpackungsmüll." },
+            { german: "die Dose, -n", english: "the can", sentence: "Die Dose ist leer." },
+            { german: "der Transport, -e", english: "the transport", sentence: "Der Transport ist teuer." },
+            { german: "haltbar", english: "durable / long-lasting", sentence: "Milch ist nicht lange haltbar." },
+            { german: "die Haltbarkeit", english: "the shelf life", sentence: "Die Haltbarkeit ist bis morgen." },
+            { german: "das Mindesthaltbarkeitsdatum (MHD)", english: "the best-before date", sentence: "Check das Mindesthaltbarkeitsdatum!" },
+            { german: "ablaufen", english: "to expire", sentence: "Mein Pass läuft bald ab." },
+            { german: "liegen bleiben", english: "to remain / stay", sentence: "Das Essen ist liegen geblieben." },
+            { german: "der Vortrag, -̈e", english: "the presentation", sentence: "Der Vortrag war interessant." },
+            { german: "vom Vortag", english: "from the previous day", sentence: "Das Brot ist vom Vortag." },
+            { german: "die Hälfte, -n", english: "the half", sentence: "Ich esse die Hälfte." },
+            { german: "zur Hälfte", english: "by half", sentence: "Das Glas ist zur Hälfte voll." },
+            { german: "steigen", english: "to rise", sentence: "Die Preise steigen." },
+            { german: "schwach / stark steigen", english: "to rise weakly / strongly", sentence: "Die Aktien steigen stark." },
+            { german: "das Brot, -e", english: "the bread", sentence: "Ich kaufe frisches Brot." },
+            { german: "hart", english: "hard", sentence: "Das Brot ist alt und hart." },
+            { german: "ausprobieren", english: "to try out", sentence: "Probier das mal aus!" },
+            { german: "Erfahrung machen mit", english: "to gain experience with", sentence: "Ich habe Erfahrung mit Kindern." },
+            { german: "eingeben", english: "to enter / input", sentence: "Gib den Code ein." }
+        ];
+
+        // State Management
+        let currentMode = 'flashcard';
+        let isFlipped = false;
+        let quizAnswered = false;
+        
+        // LocalStorage keys
+        const STORAGE_KEYS = {
+            flashcard: 'vocab_fc_idx',
+            reverse: 'vocab_rev_idx',
+            quiz: 'vocab_quiz_idx',
+            list: 'vocab_list_scroll'
+        };
+
+        // Safe LocalStorage Helpers (Prevents crashes if browser blocks storage)
+        function getStoredIndex(mode) {
+            try {
+                const val = localStorage.getItem(STORAGE_KEYS[mode]);
+                if (val === null) return 0;
+                const parsed = parseInt(val, 10);
+                return isNaN(parsed) ? 0 : parsed;
+            } catch (e) {
+                return 0;
+            }
+        }
+
+        function setStoredIndex(mode, index) {
+            try {
+                localStorage.setItem(STORAGE_KEYS[mode], index.toString());
+            } catch (e) {
+                console.warn("Could not save progress. Local storage may be disabled.");
+            }
+        }
+
+        function removeStoredIndex(mode) {
+            try {
+                localStorage.removeItem(STORAGE_KEYS[mode]);
+            } catch (e) {}
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            renderList();
+            
+            // Restore scroll position for list
+            try {
+                const savedScroll = localStorage.getItem(STORAGE_KEYS.list);
+                if (savedScroll) {
+                    setTimeout(() => {
+                        document.getElementById('view-list').scrollTop = parseInt(savedScroll);
+                    }, 100);
+                }
+            } catch(e) {}
+
+            // Add scroll listener for list
+            document.getElementById('view-list').addEventListener('scroll', (e) => {
+                try {
+                    localStorage.setItem(STORAGE_KEYS.list, e.target.scrollTop);
+                } catch(e) {}
+            });
+
+            // Start in flashcard mode
+            switchMode('flashcard');
+        });
+
+        // --- MODE SWITCHING ---
+        function switchMode(mode) {
+            currentMode = mode;
+            
+            // Update Tabs
+            document.querySelectorAll('.segmented-control button').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(`tab-${mode}`).classList.add('active');
+
+            // Hide all views
+            document.getElementById('view-flashcard').classList.add('hidden');
+            document.getElementById('view-quiz').classList.add('hidden');
+            document.getElementById('view-list').classList.add('hidden');
+            document.getElementById('nav-controls').classList.add('hidden');
+            document.getElementById('quiz-controls').classList.add('hidden');
+            document.getElementById('progress').classList.add('hidden');
+
+            isFlipped = false;
+            document.getElementById('flashcard').classList.remove('flipped');
+
+            // Show active view
+            if (mode === 'flashcard' || mode === 'reverse') {
+                document.getElementById('view-flashcard').classList.remove('hidden');
+                document.getElementById('nav-controls').classList.remove('hidden');
+                document.getElementById('progress').classList.remove('hidden');
+                renderFlashcard();
+            } else if (mode === 'quiz') {
+                document.getElementById('view-quiz').classList.remove('hidden');
+                document.getElementById('quiz-controls').classList.remove('hidden');
+                document.getElementById('progress').classList.remove('hidden');
+                generateQuiz();
+            } else if (mode === 'list') {
+                document.getElementById('view-list').classList.remove('hidden');
+            }
+        }
+
+        // --- FLASHCARD LOGIC ---
+        function renderFlashcard() {
+            let savedIndex = getStoredIndex(currentMode);
+            
+            if (savedIndex >= vocabData.length) {
+                savedIndex = 0;
+                setStoredIndex(currentMode, 0);
+            }
+            
+            const data = vocabData[savedIndex];
+            const frontWord = document.getElementById('fc-front-word');
+            const frontSentence = document.getElementById('fc-front-sentence');
+            const backWord = document.getElementById('fc-back-word');
+            const card = document.getElementById('flashcard');
+
+            card.classList.remove('flipped');
+            isFlipped = false;
+
+            if (currentMode === 'flashcard') {
+                frontWord.innerText = data.german;
+                frontSentence.innerText = data.sentence;
+                backWord.innerText = data.english;
+            } else {
+                frontWord.innerText = data.english;
+                frontSentence.innerText = "Translate to German";
+                backWord.innerText = `${data.german}\n\n${data.sentence}`;
+            }
+
+            document.getElementById('progress').innerText = `${savedIndex + 1} / ${vocabData.length}`;
+        }
+
+        function flipCard() {
+            const card = document.getElementById('flashcard');
+            isFlipped = !isFlipped;
+            card.classList.toggle('flipped', isFlipped);
+        }
+
+        function nextCard() {
+            let savedIndex = getStoredIndex(currentMode);
+            if (savedIndex < vocabData.length - 1) {
+                setStoredIndex(currentMode, savedIndex + 1);
+                renderFlashcard();
+            }
+        }
+
+        function prevCard() {
+            let savedIndex = getStoredIndex(currentMode);
+            if (savedIndex > 0) {
+                setStoredIndex(currentMode, savedIndex - 1);
+                renderFlashcard();
+            }
+        }
+
+        // --- QUIZ LOGIC ---
+        function generateQuiz() {
+            quizAnswered = false;
+            document.getElementById('next-quiz-btn').style.display = 'none';
+            
+            let savedIndex = getStoredIndex('quiz');
+            if (savedIndex >= vocabData.length) {
+                savedIndex = 0;
+                setStoredIndex('quiz', 0);
+            }
+
+            document.getElementById('progress').innerText = `Question ${savedIndex + 1} / ${vocabData.length}`;
+            
+            const currentWord = vocabData[savedIndex];
+            const isGermanToEnglish = Math.random() > 0.5; 
+            
+            const questionEl = document.getElementById('quiz-question');
+            const optionsEl = document.getElementById('quiz-options');
+            optionsEl.innerHTML = '';
+
+            let correctAnswer, questionText;
+            
+            if (isGermanToEnglish) {
+                questionText = currentWord.german;
+                correctAnswer = currentWord.english;
+            } else {
+                questionText = currentWord.english;
+                correctAnswer = currentWord.german;
+            }
+
+            questionEl.innerText = questionText;
+
+            let options = [correctAnswer];
+            while (options.length < 4) {
+                let randomVocab = vocabData[Math.floor(Math.random() * vocabData.length)];
+                let wrongAnswer = isGermanToEnglish ? randomVocab.english : randomVocab.german;
+                if (!options.includes(wrongAnswer)) options.push(wrongAnswer);
+            }
+
+            options.sort(() => Math.random() - 0.5);
+
+            options.forEach(option => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn';
+                btn.innerText = option;
+                btn.onclick = () => checkAnswer(btn, option, correctAnswer);
+                optionsEl.appendChild(btn);
+            });
+        }
+
+        function checkAnswer(btn, selected, correct) {
+            if (quizAnswered) return;
+            quizAnswered = true;
+
+            const allBtns = document.querySelectorAll('.option-btn');
+            
+            if (selected === correct) {
+                btn.classList.add('correct');
+            } else {
+                btn.classList.add('wrong');
+                allBtns.forEach(b => {
+                    if (b.innerText === correct) b.classList.add('correct');
+                });
+            }
+
+            allBtns.forEach(b => b.disabled = true);
+            document.getElementById('next-quiz-btn').style.display = 'block';
+        }
+
+        function nextQuiz() {
+            let savedIndex = getStoredIndex('quiz');
+            
+            if (savedIndex < vocabData.length - 1) {
+                setStoredIndex('quiz', savedIndex + 1);
+                generateQuiz();
+            } else {
+                document.getElementById('quiz-question').innerText = "Quiz Complete! 🎉";
+                document.getElementById('quiz-options').innerHTML = '';
+                document.getElementById('next-quiz-btn').style.display = 'none';
+                document.getElementById('progress').innerText = "Great job!";
+                setStoredIndex('quiz', 0);
+            }
+        }
+
+        // --- LIST LOGIC ---
+        function renderList() {
+            const listContainer = document.getElementById('view-list');
+            listContainer.innerHTML = '';
+            
+            vocabData.forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'list-item';
+                div.innerHTML = `
+                    <div class="word">${item.german}</div>
+                    <div class="english">${item.english}</div>
+                    <div class="sentence">${item.sentence}</div>
+                `;
+                listContainer.appendChild(div);
+            });
+        }
+
+        // --- SETTINGS & RESET LOGIC ---
+        function openSettings() {
+            document.getElementById('settings-modal').classList.add('active');
+        }
+
+        function closeSettings(event) {
+            if (event && event.target.id !== 'settings-modal' && event.target.className !== 'close-btn') return;
+            document.getElementById('settings-modal').classList.remove('active');
+        }
+
+        function resetMode(mode) {
+            if (confirm(`Are you sure you want to reset progress for ${mode}?`)) {
+                removeStoredIndex(mode);
+                
+                if (mode === 'list') {
+                    document.getElementById('view-list').scrollTop = 0;
+                } else if (currentMode === mode) {
+                    if (mode === 'quiz') generateQuiz();
+                    else renderFlashcard();
+                }
+            }
+        }
+
+        function resetAll() {
+            if (confirm("Are you sure you want to reset ALL progress? This cannot be undone.")) {
+                Object.values(STORAGE_KEYS).forEach(key => {
+                    try { localStorage.removeItem(key); } catch(e) {}
+                });
+                document.getElementById('view-list').scrollTop = 0;
+                switchMode('flashcard');
+                closeSettings();
+            }
+        }
+    </script>
+</body>
+</html>
