@@ -222,7 +222,39 @@
         .list-item .sentence { font-size: 15px; margin: 0; color: #666; }
         .list-item .english { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
 
-        .quiz-view { padding: 40px; text-align: center; }
+        /* Quiz Styles */
+        .quiz-view { padding: 30px 40px 40px; text-align: center; }
+        
+        /* Quiz Direction Toggle */
+        .sub-toggle {
+            display: flex;
+            background: #f5f5f7;
+            padding: 3px;
+            border-radius: 10px;
+            margin: 0 auto 30px auto;
+            width: 200px;
+            border: 1px solid #e5e5ea;
+        }
+        
+        .sub-toggle button {
+            flex: 1;
+            padding: 6px 12px;
+            border: none;
+            background: transparent;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            border-radius: 7px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        
+        .sub-toggle button.active {
+            background: var(--card-bg);
+            color: var(--text-primary);
+            box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+        }
+
         .quiz-question { font-size: 28px; font-weight: 600; margin-bottom: 30px; }
         .options { display: flex; flex-direction: column; gap: 12px; }
 
@@ -373,6 +405,12 @@
 
         <!-- Quiz Mode -->
         <div id="view-quiz" class="quiz-view hidden">
+            <!-- NEW: Quiz Direction Toggle -->
+            <div class="sub-toggle">
+                <button id="quiz-dir-de-en" class="active" onclick="setQuizDirection('de-en')">DE ➔ EN</button>
+                <button id="quiz-dir-en-de" onclick="setQuizDirection('en-de')">EN ➔ DE</button>
+            </div>
+
             <div class="quiz-question" id="quiz-question">Question</div>
             <div class="options" id="quiz-options"></div>
         </div>
@@ -579,79 +617,58 @@
             { german: "eingeben", english: "to enter / input", sentence: "Gib den Code ein." }
         ];
 
-        // State Management
+        // --- ROBUST STATE MANAGEMENT ---
+        let appState = {
+            flashcard: 0,
+            reverse: 0,
+            quiz: 0,
+            listScroll: 0,
+            activeTab: 'flashcard',
+            quizDirection: 'de-en' // NEW: Saves the quiz direction
+        };
+
         let currentMode = 'flashcard';
         let isFlipped = false;
         let quizAnswered = false;
-        
-        // LocalStorage keys
-        const STORAGE_KEYS = {
-            flashcard: 'vocab_fc_idx',
-            reverse: 'vocab_rev_idx',
-            quiz: 'vocab_quiz_idx',
-            list: 'vocab_list_scroll'
-        };
+        const STORAGE_KEY = 'vocab_trainer_state_v3';
 
-        // Safe LocalStorage Helpers (Prevents crashes if browser blocks storage)
-        function getStoredIndex(mode) {
+        function saveState() {
             try {
-                const val = localStorage.getItem(STORAGE_KEYS[mode]);
-                if (val === null) return 0;
-                const parsed = parseInt(val, 10);
-                return isNaN(parsed) ? 0 : parsed;
-            } catch (e) {
-                return 0;
-            }
-        }
-
-        function setStoredIndex(mode, index) {
-            try {
-                localStorage.setItem(STORAGE_KEYS[mode], index.toString());
-            } catch (e) {
-                console.warn("Could not save progress. Local storage may be disabled.");
-            }
-        }
-
-        function removeStoredIndex(mode) {
-            try {
-                localStorage.removeItem(STORAGE_KEYS[mode]);
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
             } catch (e) {}
         }
 
-        // Initialize
         document.addEventListener('DOMContentLoaded', () => {
-            renderList();
-            
-            // Restore scroll position for list
             try {
-                const savedScroll = localStorage.getItem(STORAGE_KEYS.list);
-                if (savedScroll) {
-                    setTimeout(() => {
-                        document.getElementById('view-list').scrollTop = parseInt(savedScroll);
-                    }, 100);
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    appState = { ...appState, ...parsed };
                 }
-            } catch(e) {}
+            } catch (e) {}
 
-            // Add scroll listener for list
-            document.getElementById('view-list').addEventListener('scroll', (e) => {
-                try {
-                    localStorage.setItem(STORAGE_KEYS.list, e.target.scrollTop);
-                } catch(e) {}
+            // Sync UI with saved state
+            updateQuizDirectionUI();
+            renderList();
+
+            const listView = document.getElementById('view-list');
+            listView.addEventListener('scroll', (e) => {
+                appState.listScroll = e.target.scrollTop;
+                saveState();
             });
 
-            // Start in flashcard mode
-            switchMode('flashcard');
+            switchMode(appState.activeTab);
         });
 
         // --- MODE SWITCHING ---
         function switchMode(mode) {
             currentMode = mode;
-            
-            // Update Tabs
+            appState.activeTab = mode;
+            saveState();
+
             document.querySelectorAll('.segmented-control button').forEach(btn => btn.classList.remove('active'));
             document.getElementById(`tab-${mode}`).classList.add('active');
 
-            // Hide all views
             document.getElementById('view-flashcard').classList.add('hidden');
             document.getElementById('view-quiz').classList.add('hidden');
             document.getElementById('view-list').classList.add('hidden');
@@ -662,7 +679,6 @@
             isFlipped = false;
             document.getElementById('flashcard').classList.remove('flipped');
 
-            // Show active view
             if (mode === 'flashcard' || mode === 'reverse') {
                 document.getElementById('view-flashcard').classList.remove('hidden');
                 document.getElementById('nav-controls').classList.remove('hidden');
@@ -675,19 +691,23 @@
                 generateQuiz();
             } else if (mode === 'list') {
                 document.getElementById('view-list').classList.remove('hidden');
+                requestAnimationFrame(() => {
+                    document.getElementById('view-list').scrollTop = appState.listScroll;
+                });
             }
         }
 
         // --- FLASHCARD LOGIC ---
         function renderFlashcard() {
-            let savedIndex = getStoredIndex(currentMode);
+            let idx = appState[currentMode];
             
-            if (savedIndex >= vocabData.length) {
-                savedIndex = 0;
-                setStoredIndex(currentMode, 0);
+            if (idx >= vocabData.length) {
+                idx = 0;
+                appState[currentMode] = 0;
+                saveState();
             }
             
-            const data = vocabData[savedIndex];
+            const data = vocabData[idx];
             const frontWord = document.getElementById('fc-front-word');
             const frontSentence = document.getElementById('fc-front-sentence');
             const backWord = document.getElementById('fc-back-word');
@@ -706,7 +726,7 @@
                 backWord.innerText = `${data.german}\n\n${data.sentence}`;
             }
 
-            document.getElementById('progress').innerText = `${savedIndex + 1} / ${vocabData.length}`;
+            document.getElementById('progress').innerText = `${idx + 1} / ${vocabData.length}`;
         }
 
         function flipCard() {
@@ -716,36 +736,53 @@
         }
 
         function nextCard() {
-            let savedIndex = getStoredIndex(currentMode);
-            if (savedIndex < vocabData.length - 1) {
-                setStoredIndex(currentMode, savedIndex + 1);
+            let idx = appState[currentMode];
+            if (idx < vocabData.length - 1) {
+                appState[currentMode] = idx + 1;
+                saveState();
                 renderFlashcard();
             }
         }
 
         function prevCard() {
-            let savedIndex = getStoredIndex(currentMode);
-            if (savedIndex > 0) {
-                setStoredIndex(currentMode, savedIndex - 1);
+            let idx = appState[currentMode];
+            if (idx > 0) {
+                appState[currentMode] = idx - 1;
+                saveState();
                 renderFlashcard();
             }
         }
 
         // --- QUIZ LOGIC ---
+        function setQuizDirection(dir) {
+            appState.quizDirection = dir;
+            saveState();
+            updateQuizDirectionUI();
+            generateQuiz(); // Regenerate current question in new direction
+        }
+
+        function updateQuizDirectionUI() {
+            document.getElementById('quiz-dir-de-en').classList.remove('active');
+            document.getElementById('quiz-dir-en-de').classList.remove('active');
+            document.getElementById(`quiz-dir-${appState.quizDirection}`).classList.add('active');
+        }
+
         function generateQuiz() {
             quizAnswered = false;
             document.getElementById('next-quiz-btn').style.display = 'none';
             
-            let savedIndex = getStoredIndex('quiz');
-            if (savedIndex >= vocabData.length) {
-                savedIndex = 0;
-                setStoredIndex('quiz', 0);
+            let idx = appState.quiz;
+            
+            if (idx >= vocabData.length) {
+                idx = 0;
+                appState.quiz = 0;
+                saveState();
             }
 
-            document.getElementById('progress').innerText = `Question ${savedIndex + 1} / ${vocabData.length}`;
+            document.getElementById('progress').innerText = `Question ${idx + 1} / ${vocabData.length}`;
             
-            const currentWord = vocabData[savedIndex];
-            const isGermanToEnglish = Math.random() > 0.5; 
+            const currentWord = vocabData[idx];
+            const isGermanToEnglish = appState.quizDirection === 'de-en'; 
             
             const questionEl = document.getElementById('quiz-question');
             const optionsEl = document.getElementById('quiz-options');
@@ -801,17 +838,19 @@
         }
 
         function nextQuiz() {
-            let savedIndex = getStoredIndex('quiz');
+            let idx = appState.quiz;
             
-            if (savedIndex < vocabData.length - 1) {
-                setStoredIndex('quiz', savedIndex + 1);
+            if (idx < vocabData.length - 1) {
+                appState.quiz = idx + 1;
+                saveState();
                 generateQuiz();
             } else {
                 document.getElementById('quiz-question').innerText = "Quiz Complete! 🎉";
                 document.getElementById('quiz-options').innerHTML = '';
                 document.getElementById('next-quiz-btn').style.display = 'none';
                 document.getElementById('progress').innerText = "Great job!";
-                setStoredIndex('quiz', 0);
+                appState.quiz = 0;
+                saveState();
             }
         }
 
@@ -844,22 +883,32 @@
 
         function resetMode(mode) {
             if (confirm(`Are you sure you want to reset progress for ${mode}?`)) {
-                removeStoredIndex(mode);
-                
                 if (mode === 'list') {
+                    appState.listScroll = 0;
                     document.getElementById('view-list').scrollTop = 0;
-                } else if (currentMode === mode) {
-                    if (mode === 'quiz') generateQuiz();
-                    else renderFlashcard();
+                } else {
+                    appState[mode] = 0;
+                    if (currentMode === mode) {
+                        if (mode === 'quiz') generateQuiz();
+                        else renderFlashcard();
+                    }
                 }
+                saveState();
             }
         }
 
         function resetAll() {
             if (confirm("Are you sure you want to reset ALL progress? This cannot be undone.")) {
-                Object.values(STORAGE_KEYS).forEach(key => {
-                    try { localStorage.removeItem(key); } catch(e) {}
-                });
+                appState = {
+                    flashcard: 0,
+                    reverse: 0,
+                    quiz: 0,
+                    listScroll: 0,
+                    activeTab: 'flashcard',
+                    quizDirection: 'de-en'
+                };
+                saveState();
+                updateQuizDirectionUI();
                 document.getElementById('view-list').scrollTop = 0;
                 switchMode('flashcard');
                 closeSettings();
