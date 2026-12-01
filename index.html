@@ -544,7 +544,6 @@
             <div class="search-container">
                 <input type="text" id="search-input" class="search-input" placeholder="Search words..." oninput="handleSearch()">
                 
-                <!-- NEW: List View Filter Toggle -->
                 <div class="list-filter-toggle">
                     <button id="list-filter-all" class="active" onclick="setListFilter('all')">All Words</button>
                     <button id="list-filter-favs" onclick="setListFilter('favorites')">⭐ Favorites</button>
@@ -756,17 +755,17 @@
             { german: "eingeben", english: "to enter / input", sentence: "Gib den Code ein." }
         ];
 
-        // --- ROBUST STATE MANAGEMENT ---
+        // --- ROBUST STATE MANAGEMENT (Nested for separate tracks) ---
         let appState = {
-            flashcard: 0,
-            reverse: 0,
-            quiz_de_en: 0,
-            quiz_en_de: 0,
+            progress: {
+                all: { flashcard: 0, reverse: 0, quiz_de_en: 0, quiz_en_de: 0 },
+                favorites: { flashcard: 0, reverse: 0, quiz_de_en: 0, quiz_en_de: 0 }
+            },
             listScroll: 0,
             activeTab: 'flashcard',
             quizDirection: 'de-en',
-            practiceMode: 'all', // 'all' or 'favorites' (For Flashcards/Quiz)
-            listFilterMode: 'all', // 'all' or 'favorites' (For the All Words tab)
+            practiceMode: 'all', // 'all' or 'favorites'
+            listFilterMode: 'all', // 'all' or 'favorites'
             favorites: [] // Array of German words
         };
 
@@ -774,7 +773,7 @@
         let isFlipped = false;
         let quizAnswered = false;
         let currentSearchQuery = '';
-        const STORAGE_KEY = 'vocab_trainer_state_v6';
+        const STORAGE_KEY = 'vocab_trainer_state_v7'; // Version bumped for new structure
 
         function saveState() {
             try {
@@ -787,7 +786,10 @@
                 const saved = localStorage.getItem(STORAGE_KEY);
                 if (saved) {
                     const parsed = JSON.parse(saved);
-                    appState = { ...appState, ...parsed };
+                    // Ensure we don't break if an old format somehow exists
+                    if (parsed.progress && parsed.progress.all) {
+                        appState = { ...appState, ...parsed };
+                    }
                 }
             } catch (e) {}
 
@@ -830,7 +832,7 @@
             document.getElementById('quiz-controls').classList.add('hidden');
             document.getElementById('progress').classList.add('hidden');
             
-            // Handle Practice Toggle visibility (Hidden in List View)
+            // Handle Practice Toggle visibility
             if (mode === 'list') {
                 document.getElementById('practice-toggle-container').classList.add('hidden');
             } else {
@@ -861,13 +863,8 @@
             saveState();
             updatePracticeModeUI();
             
-            // Reset indices for the current mode so we don't crash if favorites has fewer words
-            if (mode === 'favorites') {
-                appState.flashcard = 0;
-                appState.reverse = 0;
-                appState.quiz_de_en = 0;
-                appState.quiz_en_de = 0;
-            }
+            // NO RESETTING HERE ANYMORE! 
+            // The progress is safely stored in appState.progress[mode]
             
             if (currentMode === 'quiz') generateQuiz();
             else if (currentMode !== 'list') renderFlashcard();
@@ -896,7 +893,8 @@
         // --- FLASHCARD LOGIC ---
         function renderFlashcard() {
             const activeVocab = getActiveVocab();
-            let idx = appState[currentMode];
+            const currentTrack = appState.progress[appState.practiceMode];
+            let idx = currentTrack[currentMode];
             
             if (activeVocab.length === 0) {
                 // Empty Favorites State
@@ -922,7 +920,7 @@
 
             if (idx >= activeVocab.length) {
                 idx = 0;
-                appState[currentMode] = 0;
+                currentTrack[currentMode] = 0;
                 saveState();
             }
             
@@ -932,7 +930,7 @@
             const backWord = document.getElementById('fc-back-word');
             const card = document.getElementById('flashcard');
 
-            // THE BUG FIX: 
+            // Snap card back to front instantly
             card.style.transition = 'none'; 
             card.classList.remove('flipped'); 
             isFlipped = false;
@@ -962,18 +960,22 @@
 
         function nextCard() {
             const activeVocab = getActiveVocab();
-            let idx = appState[currentMode];
+            const currentTrack = appState.progress[appState.practiceMode];
+            let idx = currentTrack[currentMode];
+            
             if (idx < activeVocab.length - 1) {
-                appState[currentMode] = idx + 1;
+                currentTrack[currentMode] = idx + 1;
                 saveState();
                 renderFlashcard();
             }
         }
 
         function prevCard() {
-            let idx = appState[currentMode];
+            const currentTrack = appState.progress[appState.practiceMode];
+            let idx = currentTrack[currentMode];
+            
             if (idx > 0) {
-                appState[currentMode] = idx - 1;
+                currentTrack[currentMode] = idx - 1;
                 saveState();
                 renderFlashcard();
             }
@@ -998,8 +1000,9 @@
             document.getElementById('next-quiz-btn').style.display = 'none';
             
             const activeVocab = getActiveVocab();
+            const currentTrack = appState.progress[appState.practiceMode];
             let currentQuizKey = appState.quizDirection === 'de-en' ? 'quiz_de_en' : 'quiz_en_de';
-            let idx = appState[currentQuizKey];
+            let idx = currentTrack[currentQuizKey];
             
             if (activeVocab.length === 0) {
                 document.getElementById('quiz-question').innerText = "No favorites yet!";
@@ -1010,7 +1013,7 @@
 
             if (idx >= activeVocab.length) {
                 idx = 0;
-                appState[currentQuizKey] = 0;
+                currentTrack[currentQuizKey] = 0;
                 saveState();
             }
 
@@ -1074,11 +1077,12 @@
 
         function nextQuiz() {
             const activeVocab = getActiveVocab();
+            const currentTrack = appState.progress[appState.practiceMode];
             let currentQuizKey = appState.quizDirection === 'de-en' ? 'quiz_de_en' : 'quiz_en_de';
-            let idx = appState[currentQuizKey];
+            let idx = currentTrack[currentQuizKey];
             
             if (idx < activeVocab.length - 1) {
-                appState[currentQuizKey] = idx + 1;
+                currentTrack[currentQuizKey] = idx + 1;
                 saveState();
                 generateQuiz();
             } else {
@@ -1086,7 +1090,7 @@
                 document.getElementById('quiz-options').innerHTML = '';
                 document.getElementById('next-quiz-btn').style.display = 'none';
                 document.getElementById('progress').innerText = "Great job!";
-                appState[currentQuizKey] = 0;
+                currentTrack[currentQuizKey] = 0;
                 saveState();
             }
         }
@@ -1188,7 +1192,10 @@
                     updateListFilterUI();
                     renderList();
                 } else {
-                    appState[mode] = 0;
+                    // Reset both 'all' and 'favorites' tracks for this specific mode
+                    if (appState.progress.all.hasOwnProperty(mode)) appState.progress.all[mode] = 0;
+                    if (appState.progress.favorites.hasOwnProperty(mode)) appState.progress.favorites[mode] = 0;
+                    
                     if (currentMode === mode || (currentMode === 'quiz' && mode.startsWith('quiz_'))) {
                         if (mode.startsWith('quiz_')) generateQuiz();
                         else renderFlashcard();
@@ -1201,10 +1208,10 @@
         function resetAll() {
             if (confirm("Are you sure you want to reset ALL progress and FAVORITES? This cannot be undone.")) {
                 appState = {
-                    flashcard: 0,
-                    reverse: 0,
-                    quiz_de_en: 0,
-                    quiz_en_de: 0,
+                    progress: {
+                        all: { flashcard: 0, reverse: 0, quiz_de_en: 0, quiz_en_de: 0 },
+                        favorites: { flashcard: 0, reverse: 0, quiz_de_en: 0, quiz_en_de: 0 }
+                    },
                     listScroll: 0,
                     activeTab: 'flashcard',
                     quizDirection: 'de-en',
